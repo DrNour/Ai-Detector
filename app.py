@@ -16,6 +16,13 @@ def extract_docx_text(uploaded_file):
     return "\n".join(p.text for p in document.paragraphs if p.text.strip())
 
 
+def extract_pdf_text(uploaded_file):
+    from pypdf import PdfReader
+
+    reader = PdfReader(io.BytesIO(uploaded_file.getvalue()))
+    return "\n".join(page.extract_text() or "" for page in reader.pages).strip()
+
+
 def tokenize(text):
     # Supports Latin and Arabic letters, numbers, and internal apostrophes.
     return re.findall(r"[\w\u0600-\u06FF]+(?:['’][\w\u0600-\u06FF]+)?", text.lower(), flags=re.UNICODE)
@@ -86,11 +93,16 @@ with st.sidebar:
     st.write("This prototype measures stylistic patterns that may occur in AI-generated text. It does not identify an author and should not be used as sole evidence of academic misconduct.")
     st.info("For more reliable research use, calibrate the thresholds on a labeled dataset of human and AI texts from your own context.")
 
-uploaded = st.file_uploader("Upload a text file (optional)", type=["txt", "docx"])
+uploaded = st.file_uploader("Upload a text file (optional)", type=["txt", "docx", "pdf"])
 default_text = ""
 if uploaded:
     try:
-        default_text = uploaded.getvalue().decode("utf-8") if uploaded.name.endswith(".txt") else extract_docx_text(uploaded)
+        if uploaded.name.lower().endswith(".txt"):
+            default_text = uploaded.getvalue().decode("utf-8")
+        elif uploaded.name.lower().endswith(".pdf"):
+            default_text = extract_pdf_text(uploaded)
+        else:
+            default_text = extract_docx_text(uploaded)
     except Exception as exc:
         st.error(f"Could not read the file: {exc}")
 
